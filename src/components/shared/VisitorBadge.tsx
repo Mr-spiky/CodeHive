@@ -1,7 +1,7 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Zap, Award, Compass, ArrowDownCircle, Clock } from "lucide-react";
+import { Zap, Award, Compass } from "lucide-react";
 import { usePathname } from "next/navigation";
 
 const RANKS = [
@@ -17,89 +17,121 @@ export function VisitorBadge() {
   const [rankIndex, setRankIndex] = useState(0);
   const [showLevelUp, setShowLevelUp] = useState(false);
   const [recentGain, setRecentGain] = useState<{ amount: number; reason: string } | null>(null);
-  const pathname = usePathname();
+  const pathname = usePathname() || "/";
+  const rankRef = useRef(0);
+  const visitedRef = useRef<Set<string>>(new Set());
+  const scrolledRef = useRef<Set<string>>(new Set());
+  const hydratedRef = useRef(false);
 
-  // Load initial state
+  // Load initial state once
   useEffect(() => {
-    const savedXp = localStorage.getItem("codehive_user_xp");
-    const savedRank = localStorage.getItem("codehive_user_rank");
-    if (savedXp) setXp(parseInt(savedXp, 10));
-    if (savedRank) setRankIndex(parseInt(savedRank, 10));
+    try {
+      const savedXp = localStorage.getItem("codehive_user_xp");
+      const savedRank = localStorage.getItem("codehive_user_rank");
+      const visitedRaw = JSON.parse(localStorage.getItem("codehive_visited_routes") || "[]");
+      const scrolledRaw = JSON.parse(localStorage.getItem("codehive_scrolled_pages") || "[]");
+      if (savedXp) setXp(parseInt(savedXp, 10) || 40);
+      if (savedRank) {
+        const parsedRank = parseInt(savedRank, 10) || 0;
+        setRankIndex(parsedRank);
+        rankRef.current = parsedRank;
+      }
+      if (Array.isArray(visitedRaw)) visitedRef.current = new Set(visitedRaw);
+      if (Array.isArray(scrolledRaw)) scrolledRef.current = new Set(scrolledRaw);
+    } catch {
+      // Ignore storage access failures
+    }
+    hydratedRef.current = true;
   }, []);
 
-  // Helper to add XP with notification
-  const addXp = (amount: number, reason: string) => {
+  const addXp = useCallback((amount: number, reason: string) => {
     setXp((prev) => {
       const newXp = prev + amount;
-      const currentRank = RANKS[rankIndex] || RANKS[RANKS.length - 1];
+      const curRankIdx = rankRef.current;
+      const currentRank = RANKS[curRankIdx] || RANKS[RANKS.length - 1];
 
-      if (newXp >= currentRank.maxXp && rankIndex < RANKS.length - 1) {
-        setRankIndex((r) => {
-          const next = r + 1;
-          localStorage.setItem("codehive_user_rank", next.toString());
-          return next;
-        });
+      if (newXp >= currentRank.maxXp && curRankIdx < RANKS.length - 1) {
+        const nextRank = curRankIdx + 1;
+        rankRef.current = nextRank;
+        setRankIndex(nextRank);
+        try {
+          localStorage.setItem("codehive_user_rank", nextRank.toString());
+        } catch {}
         setShowLevelUp(true);
-        setTimeout(() => setShowLevelUp(false), 3500);
+        setTimeout(() => setShowLevelUp(false), 3200);
       }
 
-      localStorage.setItem("codehive_user_xp", newXp.toString());
+      try {
+        localStorage.setItem("codehive_user_xp", newXp.toString());
+      } catch {}
       return newXp;
     });
 
     setRecentGain({ amount, reason });
-    setTimeout(() => setRecentGain(null), 2500);
-  };
+    setTimeout(() => setRecentGain(null), 2200);
+  }, []);
 
   // Criterion 1: Route Exploration (+100 XP for unique routes)
   useEffect(() => {
     if (!pathname) return;
-    const visited = JSON.parse(localStorage.getItem("codehive_visited_routes") || "[]");
-    if (!visited.includes(pathname)) {
-      visited.push(pathname);
-      localStorage.setItem("codehive_visited_routes", JSON.stringify(visited));
-      // Delay slightly so it doesn't fire instantly on reload
+    if (!visitedRef.current.has(pathname)) {
+      visitedRef.current.add(pathname);
+      try {
+        localStorage.setItem("codehive_visited_routes", JSON.stringify([...visitedRef.current]));
+      } catch {}
       const timer = setTimeout(() => {
         addXp(100, `Explored Zone: ${pathname === "/" ? "Home" : pathname}`);
       }, 1500);
       return () => clearTimeout(timer);
     }
-  }, [pathname]);
+  }, [pathname, addXp]);
 
-  // Criterion 2: Scroll Depth (+50 XP for reaching bottom of page)
+  // Criterion 2: Scroll Depth (+50 XP for reaching bottom of page, RAF-throttled & passive)
   useEffect(() => {
-    const handleScroll = () => {
-      if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 150) {
-        const scrolledPages = JSON.parse(localStorage.getItem("codehive_scrolled_pages") || "[]");
-        if (!scrolledPages.includes(pathname)) {
-          scrolledPages.push(pathname);
-          localStorage.setItem("codehive_scrolled_pages", JSON.stringify(scrolledPages));
-          addXp(50, "Full Page Exploration");
-        }
+    if (scrolledRef.current.has(pathname)) return;
+    let rafPending = false;
+
+    const checkScroll = () => {
+      rafPending = false;
+      if (scrolledRef.current.has(pathname)) return;
+      const docHeight = document.documentElement.scrollHeight;
+      if (window.innerHeight + window.scrollY >= docHeight - 160) {
+        scrolledRef.current.add(pathname);
+        try {
+          localStorage.setItem("codehive_scrolled_pages", JSON.stringify([...scrolledRef.current]));
+        } catch {}
+        addXp(50, "Full Page Exploration");
       }
     };
-    window.addEventListener("scroll", handleScroll);
+
+    const handleScroll = () => {
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(checkScroll);
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, [pathname]);
+  }, [pathname, addXp]);
 
   // Criterion 3: Time Spent (+20 XP every 45 seconds of active presence)
   useEffect(() => {
     const interval = setInterval(() => {
-      addXp(20, "Active Presence");
+      if (!document.hidden) addXp(20, "Active Presence");
     }, 45000);
     return () => clearInterval(interval);
-  }, []);
+  }, [addXp]);
 
   const currentRank = RANKS[rankIndex] || RANKS[RANKS.length - 1];
   const progressPercent = Math.min(100, (xp / currentRank.maxXp) * 100);
 
   return (
     <div className="fixed bottom-6 right-6 z-40 font-sora select-none">
-      {/* Level Up Banner */}
       <AnimatePresence>
         {showLevelUp && (
           <motion.div
-            initial={{ opacity: 0, y: 10, scale: 0.8 }}
+            initial={{ opacity: 0, y: 10, scale: 0.9 }}
             animate={{ opacity: 1, y: -50, scale: 1 }}
             exit={{ opacity: 0, y: -70 }}
             className="absolute -top-12 right-0 bg-gradient-to-r from-[var(--ch-gold-500)] to-[var(--ch-gold-700)] text-[#05050F] px-4 py-1.5 rounded-full font-bold text-xs flex items-center gap-1.5 shadow-[0_0_15px_rgba(255,215,0,0.8)] whitespace-nowrap"
@@ -109,7 +141,6 @@ export function VisitorBadge() {
         )}
       </AnimatePresence>
 
-      {/* Recent XP Gain Popup */}
       <AnimatePresence>
         {recentGain && !showLevelUp && (
           <motion.div
@@ -126,7 +157,7 @@ export function VisitorBadge() {
       </AnimatePresence>
 
       <div className="bg-[#05050F]/90 backdrop-blur-md border border-[var(--ch-gold-500)]/40 rounded-lg p-3 shadow-[0_4px_20px_rgba(0,0,0,0.8)] flex items-center gap-3 w-[calc(100vw-3rem)] sm:w-72">
-        <div 
+        <div
           onClick={() => addXp(10, "Manual Boost")}
           title="Click for +10 XP Manual Boost"
           className="w-10 h-10 bg-[var(--ch-gold-500)]/10 border border-[var(--ch-gold-500)]/30 rounded flex items-center justify-center cursor-pointer hover:bg-[var(--ch-gold-500)]/20 transition-colors group flex-shrink-0"
@@ -142,13 +173,15 @@ export function VisitorBadge() {
             <span className="text-[10px] text-[var(--ch-gold-500)] font-mono">{xp} / {currentRank.maxXp}</span>
           </div>
 
-          {/* XP Bar */}
           <div className="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden">
-            <motion.div
-              className="h-full bg-gradient-to-r from-[var(--ch-gold-700)] to-[var(--ch-gold-500)]"
+            <div
+              className="h-full bg-gradient-to-r from-[var(--ch-gold-700)] to-[var(--ch-gold-500)] transition-[width] duration-300 ease-out"
               style={{ width: `${progressPercent}%` }}
-              layout
             />
+          </div>
+          <div className="text-[9px] text-gray-500 mt-1 flex justify-between">
+            <span>Explore &amp; Scroll for XP</span>
+            <span>Next: {currentRank.maxXp}</span>
           </div>
         </div>
       </div>

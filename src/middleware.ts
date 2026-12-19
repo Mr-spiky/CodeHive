@@ -1,23 +1,15 @@
-
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { verifyRequestSession } from "@/lib/session-token";
+import { verifySession } from "@/lib/auth";
 
 export async function middleware(request: NextRequest) {
-  const session = await verifyRequestSession(request);
-
+  const session = await verifySession(request);
   const protectedPaths = ["/hive", "/admin"];
-  const isProtected = protectedPaths.some(
-    (path) =>
-      request.nextUrl.pathname === path ||
-      request.nextUrl.pathname.startsWith(`${path}/`)
-  );
+  const isProtected = protectedPaths.some((p) => request.nextUrl.pathname.startsWith(p));
 
   if (isProtected && !session) {
-    const loginUrl = new URL("/login", request.url);
-    return NextResponse.redirect(loginUrl);
+    return NextResponse.redirect(new URL("/login", request.url));
   }
-
   return NextResponse.next();
 }
 

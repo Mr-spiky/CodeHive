@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { COMMUNITY_LINK } from "@/lib/data/constants";
 import { COMMUNITY_STATS } from "@/lib/data/stats";
+import { getFeaturedEvent } from "@/lib/data/events";
 import { HeroSection } from "@/components/home/HeroSection";
 import { StatStrip } from "@/components/shared/StatStrip";
 import { WhatWeDo } from "@/components/home/WhatWeDo";
@@ -10,12 +12,26 @@ import { PartnersStrip } from "@/components/home/PartnersStrip";
 import { CTABanner } from "@/components/shared/CTABanner";
 import { Users } from "lucide-react";
 
+export const revalidate = 0;
+
 export default async function HomePage() {
   const [featuredEvent, challenge, testimonials, partners] = await Promise.all([
-    prisma.event.findFirst({ where: { featured: true, status: { in: ["UPCOMING", "LIVE"] } }, orderBy: { startAt: "asc" } }),
-    prisma.challenge.findFirst({ orderBy: { startAt: "desc" } }),
-    prisma.testimonial.findMany({ where: { published: true }, take: 3, orderBy: { createdAt: "desc" } }),
-    prisma.partner.findMany({ orderBy: { sortOrder: "asc" } }),
+    getFeaturedEvent(),
+    prisma.challenge.findFirst({
+      orderBy: { startAt: "desc" },
+      select: { id: true, title: true, startAt: true, durationDays: true },
+    }),
+    prisma.testimonial.findMany({
+      where: { published: true },
+      take: 3,
+      orderBy: { createdAt: "desc" },
+      select: { id: true, authorName: true, authorRole: true, quote: true, rating: true, avatarUrl: true },
+    }),
+    prisma.partner.findMany({
+      where: { isActive: true },
+      orderBy: [{ featured: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, logoUrl: true, website: true },
+    }),
   ]);
 
   // Real leaderboard: top 3 by current streak for the active challenge.
@@ -23,25 +39,39 @@ export default async function HomePage() {
     userId: string;
     currentStreak: number;
     user: { name: string };
-    challenge: { checkIns: { userId: string }[] };
   };
 
-  const topPerformers = challenge
-    ? (
-        await prisma.challengeEnrollment.findMany({
-          where: { challengeId: challenge.id },
-          orderBy: { currentStreak: "desc" },
-          take: 3,
-          include: { user: true, challenge: { include: { checkIns: { where: {} } } } },
-        }) as EnrollmentRow[]
-      ).map((e: EnrollmentRow, i: number) => ({
-        rank: i + 1,
-        name: e.user.name,
-        track: "Member", // REPLACE: derive a real "track" field if you add one to User
-        posts: e.challenge.checkIns.filter((c: { userId: string }) => c.userId === e.userId).length,
-        streak: e.currentStreak,
-      }))
-    : [];
+  let topPerformers: { rank: number; name: string; track: string; posts: number; streak: number }[] = [];
+  if (challenge) {
+    const topEnrollments = (await prisma.challengeEnrollment.findMany({
+      where: { challengeId: challenge.id },
+      orderBy: { currentStreak: "desc" },
+      take: 3,
+      select: {
+        userId: true,
+        currentStreak: true,
+        user: { select: { name: true } },
+      },
+    })) as EnrollmentRow[];
+
+    const topUserIds = topEnrollments.map((e) => e.userId);
+    const checkInCounts = topUserIds.length
+      ? await prisma.challengeCheckIn.groupBy({
+          by: ["userId"],
+          where: { challengeId: challenge.id, userId: { in: topUserIds } },
+          _count: { _all: true },
+        })
+      : [];
+    const countMap = new Map(checkInCounts.map((c) => [c.userId, c._count._all]));
+
+    topPerformers = topEnrollments.map((e, i) => ({
+      rank: i + 1,
+      name: e.user.name,
+      track: "Member", // REPLACE: derive a real "track" field if you add one to User
+      posts: countMap.get(e.userId) ?? 0,
+      streak: e.currentStreak,
+    }));
+  }
 
   const currentDay = challenge
     ? Math.min(
@@ -60,9 +90,9 @@ export default async function HomePage() {
         {featuredEvent ? (
           <FeaturedEventCard
             title={featuredEvent.title}
-            description={featuredEvent.description}
+            description={featuredEvent.shortDescription || featuredEvent.description}
             location={featuredEvent.isOnline ? "Online" : featuredEvent.location ?? "TBA"}
-            startAt={featuredEvent.startAt}
+            startAt={new Date(featuredEvent.startAt)}
             slug={featuredEvent.slug}
           />
         ) : (
@@ -93,7 +123,7 @@ export default async function HomePage() {
         title="Ready to Build Something Amazing?"
         subtitle="Join thousands of developers and innovators already growing with CodeHive."
         buttonLabel="Join Community"
-        href="/join"
+        href={COMMUNITY_LINK}
       />
     </main>
   );

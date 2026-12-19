@@ -1,7 +1,7 @@
 import { PageHero } from "@/components/shared/PageHero";
 import { CTABanner } from "@/components/shared/CTABanner";
 import { Users, CheckCircle2, AlertTriangle, HelpCircle } from "lucide-react";
-
+import { COMMUNITY_LINK } from "@/lib/data/constants";
 export default function CodeOfConductPage() {
   return (
     <main className="min-h-screen bg-[#0A0A0A]">
@@ -57,7 +57,7 @@ export default function CodeOfConductPage() {
         title="Ready to contribute?"
         subtitle="Join a community that values respect, collaboration, and continuous learning."
         buttonLabel="Join Community"
-        href="/join"
+        href={COMMUNITY_LINK}
       />
     </main>
   );

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Instagram, Linkedin, Mail } from "lucide-react";
-import { SOCIAL_LINKS } from "@/lib/data/constants";
+import { SOCIAL_LINKS, COMMUNITY_LINK } from "@/lib/data/constants";
 
 const QUICK_LINKS = [
   { href: "/", label: "Home" },
@@ -14,7 +14,7 @@ const QUICK_LINKS = [
 const COMMUNITY_LINKS = [
   { href: "/about", label: "About Us" },
   { href: "/code-of-conduct", label: "Code of Conduct" },
-  { href: "/join", label: "Join Community" },
+  { href: COMMUNITY_LINK, label: "Join Community" },
   { href: "/partners", label: "Partners" },
 ];
 

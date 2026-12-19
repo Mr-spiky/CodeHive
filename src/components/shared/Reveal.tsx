@@ -10,16 +10,16 @@ interface RevealProps {
   className?: string;
 }
 
-export function Reveal({ children, delay = 0, duration = 0.5, yOffset = 24, className }: RevealProps) {
+export function Reveal({ children, delay = 0, duration = 0.32, yOffset = 14, className }: RevealProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const isInView = useInView(ref, { once: true, margin: "-40px" });
+  const isInView = useInView(ref, { once: true, margin: "-30px" });
 
   return (
     <div ref={ref} className={className}>
       <motion.div
         initial={{ opacity: 0, y: yOffset }}
         animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: yOffset }}
-        transition={{ duration, delay, ease: "easeOut" }}
+        transition={{ duration, delay: Math.min(delay, 0.24), ease: "easeOut" }}
       >
         {children}
       </motion.div>

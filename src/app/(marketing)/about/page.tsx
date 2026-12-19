@@ -3,6 +3,7 @@ import { StatStrip } from "@/components/shared/StatStrip";
 import { CTABanner } from "@/components/shared/CTABanner";
 import { COMMUNITY_STATS } from "@/lib/data/stats";
 import { Users, Target, Shield, Zap } from "lucide-react";
+import { COMMUNITY_LINK } from "@/lib/data/constants";
 
 export default function AboutPage() {
   return (
@@ -52,7 +53,7 @@ export default function AboutPage() {
         title="Be Part of the Journey"
         subtitle="Join our community channels to participate in hackathons, workshops, and daily challenges."
         buttonLabel="Join Community"
-        href="/join"
+        href={COMMUNITY_LINK}
       />
     </main>
   );

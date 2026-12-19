@@ -1,5 +1,4 @@
-
- // CodeHive — Production Schema
+// CodeHive — Production Schema
 // Every number/name/quote shown on the site traces back to a row here.
 // No component hardcodes a person's name, a testimonial, or a stat.
 
@@ -10,8 +9,9 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  url      = env("CODEHIVE_DATA_DATABASE_URL")
 }
+
 
 // ─────────────────────────────────────────────
 // IDENTITY & JOURNEY (member accounts + gamification)
@@ -21,14 +21,9 @@ enum Role {
   MEMBER
   CORE_TEAM
   ORGANIZER
-  CONTENT_MEMBER
   ADMIN
   SUPER_ADMIN
-}
-
-enum AccountStatus {
-  ACTIVE
-  DEACTIVATED
+  CONTENT_ADMIN
 }
 
 enum JourneyStage {
@@ -44,28 +39,27 @@ enum JourneyStage {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  email        String        @unique
-  username     String        @unique
+  id           String       @id @default(cuid())
+  email        String       @unique
+  username     String       @unique
   password     String
   name         String
   avatarUrl    String?
-  avatarSkin   String        @default("default")
-  role         Role          @default(MEMBER)
-  status       AccountStatus @default(ACTIVE)
-  journeyStage JourneyStage  @default(VISITOR)
-  xp           Int           @default(0)
+  avatarSkin   String       @default("default")
+  role         Role         @default(MEMBER)
+  isActive     Boolean      @default(true)
+  journeyStage JourneyStage @default(VISITOR)
+  xp           Int          @default(0)
   bio          String?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
-  eventRegistrations   EventRegistration[]
+  eventRegistrations  EventRegistration[]
   challengeEnrollments ChallengeEnrollment[]
-  checkIns             ChallengeCheckIn[]
-  badges               UserBadge[]
-  xpTransactions       XPTransaction[]
-  quizAttempts         QuizAttempt[]
-  blogPosts            BlogPost[]
+  checkIns            ChallengeCheckIn[]
+  badges              UserBadge[]
+  xpTransactions      XPTransaction[]
+  quizAttempts        QuizAttempt[]
 
   @@index([xp])
   @@index([journeyStage])
@@ -104,21 +98,40 @@ enum EventCategory {
 }
 
 model Event {
-  id          String        @id @default(cuid())
-  slug        String        @unique
-  title       String
-  description String
-  bannerUrl   String?
-  category    EventCategory
-  location    String?
-  isOnline    Boolean       @default(false)
-  startAt     DateTime
-  endAt       DateTime
-  status      EventStatus   @default(UPCOMING)
-  capacity    Int?
-  featured    Boolean       @default(false)
-  createdById String
-  createdAt   DateTime      @default(now())
+  id                String        @id @default(cuid())
+  slug              String        @unique
+  title             String
+  tagline           String?
+  shortDescription  String?
+  description       String
+  bannerUrl         String?
+  coverUrl          String?
+  category          EventCategory
+  location          String?
+  venue             String?
+  isOnline          Boolean       @default(false)
+  onlineLink        String?
+  startAt           DateTime
+  endAt             DateTime
+  timing            String?
+  duration          String?
+  format            String?
+  status            EventStatus   @default(UPCOMING)
+  capacity          Int?
+  participationType String?
+  registrationLink  String?
+  registrationInfo  String?
+  badgeLink         String?
+  exclusivePerk     String?
+  pillars           Json?
+  overview          Json?
+  participants      Json?
+  insideEvent       Json?
+  highlights        Json?
+  featured          Boolean       @default(false)
+  createdById       String
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @default(now()) @updatedAt
 
   registrations EventRegistration[]
 
@@ -273,14 +286,20 @@ model TeamMember {
   name        String
   role        String
   category    TeamCategory
+  bio         String?
+  email       String?
   photoUrl    String?
   linkedin    String?
   twitter     String?
   github      String?
-  department  String?
-  memberCount Int?
+  website     String?
+  department  String?      // for ORGANIZING_DEPT cards, e.g. "Technical Team"
+  memberCount Int?         // for ORGANIZING_DEPT cards
   sortOrder   Int          @default(0)
+  isActive    Boolean      @default(true)
+  featured    Boolean      @default(false)
   createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @default(now()) @updatedAt
 }
 
 model Testimonial {
@@ -292,41 +311,54 @@ model Testimonial {
   avatarUrl  String?
   published  Boolean  @default(false)
   createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
 }
 
 model SuccessStory {
   id        String   @id @default(cuid())
   title     String
   summary   String
-  iconKey   String
+  iconKey   String   @default("trophy")
+  imageUrl  String?
   linkUrl   String?
+  published Boolean  @default(false)
   createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 }
 
 model BlogPost {
-  id          String   @id @default(cuid())
-  slug        String   @unique
-  title       String
-  excerpt     String
-  content     String
-  coverUrl    String?
-  category    String
-  tags        String
-  authorName  String
-  readMinutes Int      @default(5)
-  published   Boolean  @default(false)
-  publishedAt DateTime @default(now())
-
-  authorId String?
-  author   User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
-
-  @@index([authorId])
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  title         String
+  excerpt       String
+  content       String
+  coverUrl      String?
+  category      String
+  tags          String   // JSON-encoded string[]
+  authorName    String
+  readMinutes   Int      @default(5)
+  published     Boolean  @default(false)
+  publishedAt   DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
 }
 
 model Partner {
-  id        String  @id @default(cuid())
-  name      String
-  logoUrl   String
-  website   String?
-  sortOrder Int     @default(0)
+  id               String   @id @default(cuid())
+  slug             String?  @unique
+  name             String
+  category         String   @default("Community Partner")
+  shortDescription String?
+  description      String?
+  logoUrl          String
+  coverUrl         String?
+  website          String?
+  linkedin         String?
+  instagram        String?
+  twitter          String?
+  sortOrder        Int      @default(0)
+  featured         Boolean  @default(false)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @default(now()) @updatedAt
 }

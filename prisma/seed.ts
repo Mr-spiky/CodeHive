@@ -1,30 +1,28 @@
-// Real seed data only. Team members, testimonials, blog posts, and
-// partner logos are intentionally left empty here - add them via the
-// Admin Panel with real content. This script never invents fake names.
+// Master database seeder — coordinates separated seed modules.
 import { PrismaClient } from "../src/generated/prisma";
+import { seedUsers } from "./seed-users";
+import { seedEvents } from "./seed-events";
+import { seedBlog } from "./seed-blog";
+import { seedTeam } from "./seed-team";
 
 const prisma = new PrismaClient();
 
 async function main() {
-  // REPLACE/CONFIRM: verify these details are current before going live
-  await prisma.event.upsert({
-    where: { slug: "the-big-shift-1-0" },
-    update: {},
-    create: {
-      slug: "the-big-shift-1-0",
-      title: "The Big Shift 1.0",
-      description:
-        "A high-impact offline tech event for students, developers, professionals, and founders - AI, Web3, Data Science, and networking with industry experts.",
-      category: "MEETUP",
-      location: "GeeksforGeeks, Noida",
-      isOnline: false,
-      startAt: new Date("2026-08-08T10:00:00+05:30"),
-      endAt: new Date("2026-08-08T18:00:00+05:30"),
-      status: "UPCOMING",
-      featured: true,
-      createdById: "system",
-    },
-  });
+  console.log("🌱 Seeding database...");
+
+  // 1. Users & Mock Roles
+  await seedUsers(prisma);
+
+  // 2. Events
+  await seedEvents(prisma);
+
+  // 3. Blog Posts
+  await seedBlog(prisma);
+
+  // 4. Team Members
+  await seedTeam(prisma);
+
+  // ── CHALLENGE ────────────────────────────────────────────────────────────────
 
   const challenge = await prisma.challenge.upsert({
     where: { slug: "45-day-coding-challenge" },
@@ -32,13 +30,16 @@ async function main() {
     create: {
       slug: "45-day-coding-challenge",
       title: "Skill Consistency Challenge",
-      description: "Check in daily with real proof of work for 45 days straight.",
+      description:
+        "Check in daily with real proof of work — a commit, a LeetCode solution, a deployed feature — for 45 days straight. No skipping. Build the habit.",
       durationDays: 45,
       startAt: new Date(),
       endAt: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000),
       xpPerCheckIn: 10,
     },
   });
+
+  // ── BADGE ────────────────────────────────────────────────────────────────────
 
   await prisma.badge.upsert({
     where: { slug: "challenge-finisher" },
@@ -52,11 +53,29 @@ async function main() {
     },
   });
 
-  console.log("Seeded real content:", challenge.title);
+  await prisma.badge.upsert({
+    where: { slug: "early-bird" },
+    update: {},
+    create: {
+      slug: "early-bird",
+      name: "Early Bird",
+      description: "Registered for an event within 24 hours of it opening.",
+      iconKey: "hex-star",
+      criteria: "Register for an event within 24 hours of opening",
+    },
+  });
+
+  console.log(`✅ Seeded challenge: ${challenge.title}`);
+  console.log(`✅ Seeded 2 badges`);
+  console.log("");
   console.log("NOTE: TeamMember, Testimonial, BlogPost, Partner tables are");
-  console.log("intentionally empty. Add real content via the Admin Panel.");
+  console.log("intentionally empty — add real content via the Admin Panel.");
 }
 
 main()
-  .catch((e) => { console.error(e); process.exit(1); })
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
   .finally(async () => await prisma.$disconnect());
+

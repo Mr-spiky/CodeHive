@@ -7,16 +7,20 @@ import { SuccessStoryCard } from "@/components/testimonials/SuccessStoryCard";
 import { CTABanner } from "@/components/shared/CTABanner";
 import { COMMUNITY_STATS } from "@/lib/data/stats";
 import { Users } from "lucide-react";
+import { COMMUNITY_LINK } from "@/lib/data/constants";
 
-interface SuccessStoryRow { id: string; title: string; summary: string; iconKey: string; linkUrl: string | null; }
+export const revalidate = 0;
 
 export default async function TestimonialsPage() {
-  const [testimonials, stories]: [
-    { id: string; authorName: string; authorRole: string; quote: string; rating: number; avatarUrl: string | null }[],
-    SuccessStoryRow[]
-  ] = await Promise.all([
-    prisma.testimonial.findMany({ where: { published: true }, orderBy: { createdAt: "desc" } }),
-    prisma.successStory.findMany({ orderBy: { createdAt: "desc" } }),
+  const [testimonials, successStories] = await Promise.all([
+    prisma.testimonial.findMany({
+      where: { published: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.successStory.findMany({
+      where: { published: true },
+      orderBy: { createdAt: "desc" },
+    }),
   ]);
 
   return (
@@ -36,12 +40,23 @@ export default async function TestimonialsPage() {
 
       <section className="max-w-7xl mx-auto px-6 lg:px-10 py-8 pb-16">
         <SectionHeader title="Success Stories" />
-        {stories.length === 0 ? (
-          <p className="text-gray-500 text-sm">No success stories published yet.</p>
+        {successStories.length === 0 ? (
+          <div className="rounded-2xl bg-[#0D0D1F]/60 border border-[var(--ch-border)] p-10 text-center">
+            <p className="text-gray-400 text-sm">
+              No published success stories yet - add real community stories via the Admin Panel.
+            </p>
+          </div>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {stories.map((s: SuccessStoryRow) => (
-              <SuccessStoryCard key={s.id} title={s.title} summary={s.summary} iconKey={s.iconKey} linkUrl={s.linkUrl} />
+            {successStories.map((s) => (
+              <SuccessStoryCard
+                key={s.id}
+                title={s.title}
+                summary={s.summary}
+                iconKey={s.iconKey}
+                imageUrl={s.imageUrl}
+                linkUrl={s.linkUrl}
+              />
             ))}
           </div>
         )}
@@ -52,8 +67,9 @@ export default async function TestimonialsPage() {
         title="Ready to start your journey with CodeHive?"
         subtitle="Connect. Collaborate. Create Impact."
         buttonLabel="Join Community Now"
-        href="/join"
+        href={COMMUNITY_LINK}
       />
     </main>
   );
 }
+

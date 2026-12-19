@@ -16,7 +16,7 @@ export function PartnersStrip({ partners }: { partners: Partner[] }) {
       <div className="flex flex-wrap items-center justify-center gap-10 opacity-70 grayscale hover:grayscale-0 transition-all">
         {partners.map((p) => (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={p.id} src={p.logoUrl} alt={p.name} className="h-7 object-contain" />
+          <img key={p.id} src={p.logoUrl} alt={p.name} width={112} height={28} loading="lazy" decoding="async" className="h-7 w-auto object-contain" />
         ))}
       </div>
     </section>

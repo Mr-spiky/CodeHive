@@ -1,11 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
 
 interface Particle {
   id: number;
   x: number;
-  yOffset: number;
   size: number;
   duration: number;
   delay: number;
@@ -16,47 +14,57 @@ export function AmbientParticles() {
   const [particles, setParticles] = useState<Particle[]>([]);
 
   useEffect(() => {
-    // Generate random particles only on the client to avoid hydration mismatch
-    const generatedParticles = Array.from({ length: 20 }).map((_, i) => ({
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    const count = window.innerWidth < 768 ? 4 : 8;
+    const list = Array.from({ length: count }).map((_, i) => ({
       id: i,
-      x: Math.random() * 100, // percentage of screen width
-      yOffset: Math.random() * 100 + 100, // start below screen
-      size: Math.random() * 15 + 5, // 5px to 20px
-      duration: Math.random() * 20 + 15, // 15s to 35s
-      delay: Math.random() * 10, // 0s to 10s delay
-      opacity: Math.random() * 0.3 + 0.1, // 0.1 to 0.4 opacity
+      x: ((i + 0.5) / count) * 90 + 5,
+      size: 6 + (i % 4) * 2.5,
+      duration: 16 + (i % 5) * 3,
+      delay: (i % 4) * 1.2,
+      opacity: 0.12 + (i % 3) * 0.06,
     }));
-    setParticles(generatedParticles);
+    setParticles(list);
   }, []);
 
   if (particles.length === 0) return null;
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
+    <div className="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
       {particles.map((p) => (
-        <motion.div
+        <div
           key={p.id}
-          className="absolute bottom-0 bg-[var(--ch-gold-500)] shadow-[0_0_8px_rgba(255,215,0,0.8)]"
+          className="absolute bottom-0 bg-[var(--ch-gold-500)] will-change-transform"
           style={{
             left: `${p.x}%`,
-            width: p.size,
-            height: p.size,
-            clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)", // Hex shape
-          }}
-          initial={{ y: p.yOffset, opacity: 0, rotate: 0 }}
-          animate={{
-            y: -window.innerHeight - 100, // Float all the way up off-screen
-            opacity: [0, p.opacity, p.opacity, 0],
-            rotate: [0, 360],
-          }}
-          transition={{
-            duration: p.duration,
-            delay: p.delay,
-            repeat: Infinity,
-            ease: "linear",
+            width: `${p.size}px`,
+            height: `${p.size}px`,
+            opacity: p.opacity,
+            clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
+            animation: `floatUp ${p.duration}s linear ${p.delay}s infinite`,
           }}
         />
       ))}
+      <style jsx>{`
+        @keyframes floatUp {
+          0% {
+            transform: translate3d(0, 20px, 0) rotate(0deg);
+            opacity: 0;
+          }
+          15% {
+            opacity: 0.25;
+          }
+          85% {
+            opacity: 0.25;
+          }
+          100% {
+            transform: translate3d(0, -110vh, 0) rotate(360deg);
+            opacity: 0;
+          }
+        }
+      `}</style>
     </div>
   );
 }

@@ -1,17 +1,25 @@
 import { prisma } from "@/lib/prisma";
 import { PageHero } from "@/components/shared/PageHero";
 import { CTABanner } from "@/components/shared/CTABanner";
-import { Users, Handshake, Globe } from "lucide-react";
+import { Users, Handshake, Globe, Star } from "lucide-react";
+
+export const revalidate = 0;
 
 interface PartnerRow {
   id: string;
   name: string;
+  category: string;
+  shortDescription: string | null;
   logoUrl: string;
   website: string | null;
+  featured: boolean;
 }
 
 export default async function PartnersPage() {
-  const partners: PartnerRow[] = await prisma.partner.findMany({ orderBy: { sortOrder: "asc" } });
+  const partners: PartnerRow[] = await prisma.partner.findMany({
+    where: { isActive: true },
+    orderBy: [{ featured: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
+  });
 
   return (
     <main className="min-h-screen bg-[#0A0A0A]">
@@ -37,12 +45,28 @@ export default async function PartnersPage() {
         ) : (
           <div className="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {partners.map((p) => (
-              <div key={p.id} className="rounded-2xl bg-[#0D0D1F]/60 border border-[var(--ch-border)] p-6 flex flex-col items-center justify-center text-center hover:border-[var(--ch-gold-500)]/40 transition-colors">
+              <div
+                key={p.id}
+                className={`rounded-2xl bg-[#0D0D1F]/60 border p-6 flex flex-col items-center justify-center text-center hover:border-[var(--ch-gold-500)]/40 transition-colors ${
+                  p.featured ? "border-[var(--ch-gold-500)]/50" : "border-[var(--ch-border)]"
+                }`}
+              >
+                {p.featured && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-black bg-[var(--ch-gold-500)] px-2.5 py-0.5 rounded-full mb-3">
+                    <Star size={10} /> Featured Partner
+                  </span>
+                )}
                 <div className="h-16 flex items-center justify-center mb-4">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.logoUrl} alt={p.name} className="max-h-12 max-w-full object-contain" />
+                  <img src={p.logoUrl} alt={p.name} width={160} height={48} loading="lazy" decoding="async" className="max-h-12 max-w-full w-auto object-contain" />
                 </div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ch-gold-400)] mb-1">
+                  {p.category}
+                </span>
                 <h3 className="font-sora font-semibold text-white text-sm mb-1">{p.name}</h3>
+                {p.shortDescription && (
+                  <p className="text-gray-400 text-xs mt-1 line-clamp-2">{p.shortDescription}</p>
+                )}
                 {p.website && (
                   <a href={p.website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-[var(--ch-gold-500)] hover:underline mt-2">
                     <Globe size={12} /> Visit Website

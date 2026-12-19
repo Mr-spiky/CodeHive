@@ -7,7 +7,7 @@ const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*";
 interface DecodeTextProps {
   text: string;
   className?: string;
-  speed?: number; // ms per tick
+  speed?: number;
 }
 
 export function DecodeText({ text, className = "", speed = 40 }: DecodeTextProps) {
@@ -17,32 +17,32 @@ export function DecodeText({ text, className = "", speed = 40 }: DecodeTextProps
 
   useEffect(() => {
     if (!isInView) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDisplayText(text);
+      return;
+    }
 
     let iteration = 0;
-    let interval: NodeJS.Timeout;
+    const step = Math.max(1, Math.ceil(text.length / 10));
 
-    // Start scrambled
-    setDisplayText(text.replace(/./g, () => CHARS[Math.floor(Math.random() * CHARS.length)]));
-
-    interval = setInterval(() => {
-      setDisplayText((prev) => {
-        return text
-          .split("")
-          .map((letter, index) => {
-            if (index < iteration) {
-              return text[index]; // Resolved
-            }
-            if (letter === " ") return " ";
-            return CHARS[Math.floor(Math.random() * CHARS.length)]; // Scrambled
-          })
-          .join("");
-      });
-
+    const interval = setInterval(() => {
+      iteration += step;
       if (iteration >= text.length) {
+        setDisplayText(text);
         clearInterval(interval);
+        return;
       }
 
-      iteration += 1 / 3; // Controls how many characters resolve per tick
+      setDisplayText(
+        text
+          .split("")
+          .map((letter, index) => {
+            if (index < iteration) return text[index];
+            if (letter === " ") return " ";
+            return CHARS[Math.floor(Math.random() * CHARS.length)];
+          })
+          .join("")
+      );
     }, speed);
 
     return () => clearInterval(interval);

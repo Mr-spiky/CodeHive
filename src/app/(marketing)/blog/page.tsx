@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { PageHero } from "@/components/shared/PageHero";
 import { ArticleCard } from "@/components/blog/ArticleCard";
 
+export const revalidate = 0;
+
 interface BlogPostRow {
   id: string;
   slug: string;
@@ -13,8 +15,30 @@ interface BlogPostRow {
   readMinutes: number;
 }
 
+function parseTags(raw: string): string[] {
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((t): t is string => typeof t === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 export default async function BlogPage() {
-  const posts: BlogPostRow[] = await prisma.blogPost.findMany({ where: { published: true }, orderBy: { publishedAt: "desc" } });
+  const posts: BlogPostRow[] = await prisma.blogPost.findMany({
+    where: { published: true },
+    orderBy: { publishedAt: "desc" },
+    select: {
+      id: true,
+      slug: true,
+      title: true,
+      excerpt: true,
+      category: true,
+      tags: true,
+      publishedAt: true,
+      readMinutes: true,
+    },
+  });
 
   // Real, computed from actual posts - never a hardcoded category list.
   const categoryCounts = posts.reduce<Record<string, number>>((acc, p: BlogPostRow) => {
@@ -22,7 +46,7 @@ export default async function BlogPage() {
     return acc;
   }, {});
 
-  const allTags: string[] = Array.from(new Set(posts.flatMap((p: BlogPostRow) => JSON.parse(p.tags) as string[])));
+  const allTags: string[] = Array.from(new Set(posts.flatMap((p: BlogPostRow) => parseTags(p.tags))));
 
   return (
     <main className="min-h-screen bg-[#0A0A0A]">
